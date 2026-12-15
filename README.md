@@ -172,6 +172,7 @@ sudo ./scripts/uninstall.sh --purge
 - `GET /api/alerts` — alert history.
 - `GET /api/config` — threshold configuration.
 - `POST /api/config` — update thresholds (authenticated).
+- `POST /api/alerts/clear` — empty the alert list (authenticated).
 
 ## Privacy and security
 

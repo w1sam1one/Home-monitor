@@ -675,6 +675,14 @@ class HomeMonitor:
         if self.sampler_thread:
             self.sampler_thread.join(timeout=2)
 
+    def clear_alerts(self) -> int:
+        """Empty the alert list. A condition that is still ongoing raises a new alert."""
+        with self.lock:
+            count = len(self.alerts)
+            self.alerts.clear()
+            self.active_alert_ids.clear()
+        return count
+
     def get_thresholds(self) -> Dict[str, Any]:
         with self.lock:
             return dict(self.config["thresholds"])
@@ -826,6 +834,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not self._require_auth():
             return
         path = urllib.parse.urlparse(self.path).path
+        if path == "/api/alerts/clear":
+            self._send_json(200, {"ok": True, "cleared": self.monitor.clear_alerts()})
+            return
         if path != "/api/config":
             self._send_json(404, {"error": "Not found"})
             return

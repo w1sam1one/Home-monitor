@@ -103,6 +103,8 @@
          font: inherit; cursor: pointer; }
   .btn.ghost { background: none; border: 1px solid var(--line); color: var(--text); margin-left: 8px; }
   .btn.ghost:hover { border-color: rgba(120,160,255,.45); }
+  .btn.small { margin-top: 0; padding: 7px 16px; font-size: 13px; }
+  .btn:disabled { opacity: .4; cursor: default; }
   .hint { color: var(--muted); font-size: 13px; margin-top: 14px; }
   #saveMsg { margin-left: 12px; font-size: 14px; } #saveMsg.ok { color: var(--ok); } #saveMsg.bad { color: var(--crit); }
   .banner { display: none; background: rgba(248,113,113,.12); border: 1px solid var(--crit); border-radius: 16px;
@@ -192,7 +194,9 @@
 
   <section id="view-alerts">
     <div class="card">
-      <div class="head"><h2>Larm</h2><span class="pill" id="alertSummary"></span></div>
+      <div class="head"><h2>Larm</h2>
+        <div><span class="pill" id="alertSummary"></span>
+          <button class="btn ghost small" type="button" id="clearAlerts">Rensa alla larm</button></div></div>
       <div id="alertList"><div class="empty">Inga larm.</div></div>
     </div>
   </section>
@@ -437,6 +441,7 @@
     box.textContent = "";
     var active = alerts.filter(function (a) { return a.status === "active"; }).length;
     $("alertSummary").textContent = active + " aktiva · " + alerts.length + " totalt";
+    $("clearAlerts").disabled = !alerts.length;
     if (!alerts.length) { box.appendChild(el("div", "empty", "Inga larm.")); return; }
     alerts.slice(0, 100).forEach(function (a) {
       var isActive = a.status === "active";
@@ -450,6 +455,24 @@
       n.appendChild(ico); n.appendChild(body); box.appendChild(n);
     });
   }
+
+  // Clear all alerts: first click arms the button, second click within 4 s confirms.
+  var clearTimer = null;
+  function disarmClear() {
+    clearTimeout(clearTimer); clearTimer = null;
+    $("clearAlerts").textContent = "Rensa alla larm";
+  }
+  $("clearAlerts").addEventListener("click", function () {
+    if (!clearTimer) {
+      $("clearAlerts").textContent = "Klicka igen för att rensa";
+      clearTimer = setTimeout(disarmClear, 4000);
+      return;
+    }
+    disarmClear();
+    fetch("/api/alerts/clear", { method: "POST" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); refresh(); })
+      .catch(function () { $("clearAlerts").textContent = "Kunde inte rensa"; clearTimer = setTimeout(disarmClear, 3000); });
+  });
 
   function refresh() {
     fetch("/api/status", { cache: "no-store" })

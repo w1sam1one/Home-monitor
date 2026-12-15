@@ -155,6 +155,19 @@ class MonitorTests(unittest.TestCase):
             self.monitor.process_frame(udp_frame("192.168.1.20", "255.255.255.255", udp))
         self.assertEqual(self.monitor.snapshot()["devices"][0]["hostname"], "")
 
+    def test_clear_alerts(self):
+        m = self.monitor
+        m._raise_condition("device:192.168.1.20:upload", "High outbound traffic", "detail", "warning", 100.0, 0, "192.168.1.20")
+        m._raise_condition("device:192.168.1.21:pps", "High packet rate", "detail", "warning", 100.0, 0, "192.168.1.21")
+        m._clear_condition("device:192.168.1.21:pps", 101.0)
+        self.assertEqual(len(m.alerts), 2)
+        self.assertEqual(m.clear_alerts(), 2)
+        self.assertEqual(m.snapshot()["alerts"], [])
+        self.assertEqual(m.snapshot()["active_alerts"], 0)
+        # Still ongoing: the alert comes back on the next check.
+        m._raise_condition("device:192.168.1.20:upload", "High outbound traffic", "detail", "warning", 102.0, 0, "192.168.1.20")
+        self.assertEqual(m.snapshot()["active_alerts"], 1)
+
     def test_snapshot_shape(self):
         self.monitor.process_frame(ipv4_frame("192.168.1.20", "8.8.8.8"))
         snap = self.monitor.snapshot()

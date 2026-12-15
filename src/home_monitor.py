@@ -611,7 +611,8 @@ class RequestHandler(BaseHTTPRequestHandler):
     password: str
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        LOG.info("%s - %s", self.client_address[0], fmt % args)
+        # Debug level: the dashboard polls every 2 seconds and would flood the journal.
+        LOG.debug("%s - %s", self.client_address[0], fmt % args)
 
     def _authorized(self) -> bool:
         if not self.username or not self.password:

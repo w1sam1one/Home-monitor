@@ -6,133 +6,216 @@
 <title>Home Monitor</title>
 <style>
   :root {
-    --bg: #0a1730; --panel: #11244a; --panel2: #16305f; --line: #23427c;
-    --text: #e8f0ff; --muted: #93a9d6; --accent: #3b82f6; --accent2: #7cc4ff;
-    --ok: #34d399; --warn: #fbbf24; --crit: #f87171;
+    --bg: #050d1f; --card: #0b1730; --card2: #10224a; --line: rgba(120,160,255,.14);
+    --text: #f2f6ff; --muted: #8a9cc4; --blue: #2f7df6; --cyan: #22d3ee; --amber: #f5b72a;
+    --ok: #34d399; --crit: #f87171;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
-           padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { font-weight: 700; font-size: 18px; letter-spacing: .5px; }
-  .brand span { color: var(--accent2); }
-  nav { display: flex; gap: 6px; }
-  nav button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer;
-               padding: 8px 14px; border-radius: 8px; }
+  html { background: #2a2f3a; }
+  body { margin: 0; min-height: 100vh; color: var(--text);
+         font: 15px/1.45 "Outfit", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .shell { max-width: 1440px; margin: 0 auto; padding: 24px; min-height: 100vh;
+           background: radial-gradient(1200px 600px at 20% -10%, #12306b 0%, transparent 60%), var(--bg); }
+  @media (min-width: 1500px) { .shell { margin: 28px auto; min-height: 0; border-radius: 36px; } }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px;
+         border: 1px solid var(--line); border-radius: 999px; background: rgba(11,23,48,.7); margin-bottom: 18px; }
+  .logo { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none;
+          background: linear-gradient(160deg, #1c3a7a, #0b1730); border: 1px solid var(--line); }
+  .brand { font-weight: 600; letter-spacing: .4px; margin-right: 10px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button { display: flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer;
+               color: var(--muted); font: inherit; padding: 12px 20px; border-radius: 999px; }
   nav button:hover { color: var(--text); }
-  nav button.active { background: var(--accent); color: #fff; }
-  .status { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-  .dot.ok { background: var(--ok); } .dot.bad { background: var(--crit); }
-  main { padding: 24px; max-width: 1200px; margin: 0 auto; }
+  nav button.active { color: #fff; background: linear-gradient(180deg, #2f7df6 0%, #5aa8ff 100%);
+                      box-shadow: 0 6px 24px rgba(47,125,246,.45), inset 0 -6px 12px rgba(255,255,255,.25); }
+  nav svg, .ico svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8;
+                      stroke-linecap: round; stroke-linejoin: round; }
+  .count { background: var(--crit); color: #fff; border-radius: 999px; font-size: 12px; padding: 0 7px; display: none; }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px;
+            padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); } .dot.bad { background: var(--crit); }
+
   section { display: none; } section.active { display: block; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
-  .tile, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-  .tile .label { color: var(--muted); font-size: 13px; }
-  .tile .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
-  .card { margin-bottom: 18px; }
-  .card h2 { margin: 0 0 12px; font-size: 16px; }
-  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
-  .legend i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; }
-  canvas { width: 100%; height: 240px; display: block; }
+  .card { border: 1px solid var(--line); border-radius: 26px; padding: 20px;
+          background: linear-gradient(135deg, var(--card2) 0%, var(--card) 55%); }
+  .card h2 { margin: 0; font-size: 18px; font-weight: 500; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .pill { font-size: 12px; color: var(--muted); padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.07); }
+
+  /* Tiles */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+         background: rgba(255,255,255,.08); margin-bottom: 14px; }
+  .tile .label { color: #c6d3f0; font-size: 14px; }
+  .tile .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .tile .value { font-size: 30px; font-weight: 500; line-height: 1.1; white-space: nowrap; }
+  .tag { font-size: 12px; padding: 5px 10px; border-radius: 10px; white-space: nowrap;
+         background: rgba(52,211,153,.12); color: var(--ok); }
+  .tag.bad { background: rgba(248,113,113,.14); color: var(--crit); }
+  .tag.dim { background: rgba(255,255,255,.07); color: var(--muted); }
+
+  /* Charts */
+  .charts { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .chartbox { position: relative; height: 330px; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .tip { position: absolute; pointer-events: none; display: none; background: #16233f; border: 1px solid var(--line);
+         border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--muted); white-space: nowrap; z-index: 2; }
+  .tip b { display: block; color: var(--text); font-size: 15px; font-weight: 500; }
+
+  /* Table */
+  .search { background: rgba(5,13,31,.6); color: var(--text); font: inherit; font-size: 14px; width: 260px; max-width: 100%;
+            border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; }
+  .search:focus, input[type=number]:focus { outline: 2px solid var(--blue); border-color: transparent; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: rgba(5,13,31,.45); }
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-weight: 600; font-size: 13px; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .scroll { overflow-x: auto; }
-  input[type=search], input[type=number] { background: var(--bg); color: var(--text); font: inherit;
-        border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
-  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  .alert { border-left: 4px solid var(--warn); background: var(--panel2); border-radius: 8px;
-           padding: 10px 12px; margin-bottom: 8px; }
-  .alert.critical { border-left-color: var(--crit); }
-  .alert.resolved { opacity: .55; border-left-color: var(--muted); }
-  .alert .t { font-weight: 600; } .alert .m { color: var(--muted); font-size: 13px; }
-  .empty { color: var(--muted); padding: 8px 0; }
-  .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  th, td { text-align: left; padding: 15px 18px; white-space: nowrap; }
+  th { font-weight: 500; font-size: 14px; background: rgba(255,255,255,.05); }
+  td { color: #c6d3f0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); padding: 18px; }
+
+  /* Alerts */
+  .alert { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line);
+           border-radius: 16px; background: rgba(5,13,31,.45); margin-bottom: 10px; }
+  .alert .ico { margin: 0; flex: none; color: var(--amber); }
+  .alert.critical .ico { color: var(--crit); }
+  .alert.resolved { opacity: .55; }
+  .alert .t { font-weight: 500; } .alert .m { color: var(--muted); font-size: 13px; }
+
+  /* Settings */
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .level { text-align: left; cursor: pointer; color: var(--text); font: inherit; padding: 18px;
+           border: 1px solid var(--line); border-radius: 20px; background: rgba(5,13,31,.45); }
+  .level:hover { border-color: rgba(120,160,255,.4); }
+  .level.active { border-color: var(--blue); background: rgba(47,125,246,.16); box-shadow: 0 0 0 1px var(--blue) inset; }
+  .level b { display: block; font-size: 17px; font-weight: 500; margin-bottom: 4px; }
+  .level span { color: var(--muted); font-size: 13px; }
+  details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); }
+  .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 14px; }
   .form label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
-  .actions { margin-top: 16px; display: flex; align-items: center; gap: 14px; }
-  .btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 18px;
-         font: inherit; font-weight: 600; cursor: pointer; }
-  .btn:hover { filter: brightness(1.1); }
-  #saveMsg.ok { color: var(--ok); } #saveMsg.bad { color: var(--crit); }
-  .banner { background: #4a1d1d; border: 1px solid var(--crit); border-radius: 10px; padding: 10px 14px;
-            margin-bottom: 18px; display: none; }
-  .hint { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  input[type=number] { background: rgba(5,13,31,.6); color: var(--text); font: inherit; width: 100%;
+                       border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; }
+  .btn { margin-top: 16px; background: var(--blue); color: #fff; border: 0; border-radius: 999px; padding: 11px 22px;
+         font: inherit; cursor: pointer; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 14px; }
+  #saveMsg { margin-left: 12px; font-size: 14px; } #saveMsg.ok { color: var(--ok); } #saveMsg.bad { color: var(--crit); }
+  .banner { display: none; background: rgba(248,113,113,.12); border: 1px solid var(--crit); border-radius: 16px;
+            padding: 12px 16px; margin-bottom: 12px; }
+
+  @media (max-width: 1000px) { .tiles { grid-template-columns: repeat(2, 1fr); } .charts, .levels { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .shell { padding: 12px; } .tiles { grid-template-columns: 1fr; } .top { border-radius: 26px; }
+                              .status { margin-left: 0; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">HOME <span>MONITOR</span></div>
-  <nav>
-    <button data-view="overview" class="active">Översikt</button>
-    <button data-view="devices">Enheter</button>
-    <button data-view="settings">Inställningar</button>
-  </nav>
-  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Ansluter…</span></div>
-</header>
+<div class="shell">
+  <div class="top">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5aa8ff" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+    <div class="brand">Home Monitor</div>
+    <nav>
+      <button data-view="overview" class="active"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Översikt</button>
+      <button data-view="alerts"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Larm <span class="count" id="navCount"></span></button>
+      <button data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Inställningar</button>
+    </nav>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Ansluter…</span></div>
+  </div>
 
-<main>
   <div class="banner" id="banner"></div>
 
-  <section id="overview" class="active">
+  <section id="view-overview" class="active">
     <div class="tiles">
-      <div class="tile"><div class="label">Enheter</div><div class="value" id="tDevices">–</div></div>
-      <div class="tile"><div class="label">Uppladdning</div><div class="value" id="tUp">–</div></div>
-      <div class="tile"><div class="label">Nedladdning</div><div class="value" id="tDown">–</div></div>
-      <div class="tile"><div class="label">Aktiva larm</div><div class="value" id="tAlerts">–</div></div>
-    </div>
-    <div class="card">
-      <h2>Trafik i realtid</h2>
-      <div class="legend">
-        <span><i style="background:var(--accent2)"></i>Nedladdning</span>
-        <span><i style="background:var(--ok)"></i>Uppladdning</span>
-        <span id="graphMax"></span>
+      <div class="card tile">
+        <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+        <div class="label">Enheter</div>
+        <div class="row"><div class="value" id="tDevices">–</div><span class="tag dim" id="gDevices">i nätverket</span></div>
       </div>
-      <canvas id="graph"></canvas>
+      <div class="card tile">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div>
+        <div class="label">Uppladdning</div>
+        <div class="row"><div class="value" id="tUp">–</div><span class="tag dim" id="gUp"></span></div>
+      </div>
+      <div class="card tile">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></div>
+        <div class="label">Nedladdning</div>
+        <div class="row"><div class="value" id="tDown">–</div><span class="tag dim" id="gDown"></span></div>
+      </div>
+      <div class="card tile">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h0"/></svg></div>
+        <div class="label">Aktiva larm</div>
+        <div class="row"><div class="value" id="tAlerts">–</div><span class="tag" id="gAlerts">Lugnt</span></div>
+      </div>
     </div>
-    <div class="card">
-      <h2>Larm</h2>
-      <div id="alerts"><div class="empty">Inga larm.</div></div>
-    </div>
-    <div class="hint" id="meta"></div>
-  </section>
 
-  <section id="devices">
+    <div class="charts">
+      <div class="card">
+        <div class="head">
+          <h2>Trafiköversikt</h2>
+          <div class="legend">
+            <span><i style="background:var(--blue)"></i>Nedladdning</span>
+            <span><i style="background:var(--cyan)"></i>Uppladdning</span>
+            <span class="pill">Live</span>
+          </div>
+        </div>
+        <div class="chartbox"><canvas id="traffic"></canvas><div class="tip" id="tip"></div></div>
+      </div>
+      <div class="card">
+        <div class="head"><h2>Mest aktiva enheter</h2>
+          <div class="legend"><span><i style="background:var(--cyan)"></i>Total trafik</span>
+            <span><i style="background:var(--amber)"></i>Andel uppladdning</span></div></div>
+        <div class="chartbox"><canvas id="bars"></canvas></div>
+      </div>
+    </div>
+
     <div class="card">
-      <h2>Upptäckta enheter</h2>
-      <input type="search" id="search" placeholder="Sök på IP- eller MAC-adress…">
-      <div class="scroll">
+      <div class="head">
+        <h2 id="devTitle">Enheter</h2>
+        <input class="search" type="search" id="search" placeholder="Sök IP- eller MAC-adress">
+      </div>
+      <div class="tablewrap">
         <table>
-          <thead><tr>
-            <th>IP-adress</th><th>MAC-adress</th>
-            <th class="num">Upp nu</th><th class="num">Ned nu</th>
-            <th class="num">Upp totalt</th><th class="num">Ned totalt</th>
-            <th>Senast sedd</th>
-          </tr></thead>
+          <thead><tr><th>IP-adress</th><th>MAC-adress</th><th>Status</th><th>Upp nu</th><th>Ned nu</th>
+            <th>Total trafik</th><th>Senast sedd</th></tr></thead>
           <tbody id="deviceRows"></tbody>
         </table>
+        <div class="empty" id="noDevices">Inga enheter har setts ännu.</div>
       </div>
-      <div class="empty" id="noDevices">Inga enheter har setts ännu.</div>
+      <div class="hint" id="meta"></div>
     </div>
   </section>
 
-  <section id="settings">
+  <section id="view-alerts">
     <div class="card">
-      <h2>DoS/DDoS-gränsvärden</h2>
-      <form id="form">
-        <div class="form" id="fields"></div>
-        <div class="actions">
-          <button class="btn" type="submit">Spara</button>
-          <span id="saveMsg"></span>
-        </div>
-      </form>
-      <div class="hint">Larmen är heuristiska indikatorer, inte bevis på en attack. Börja med standardvärdena,
-        titta på normal trafik och justera efter ditt nätverk. Nätverkskort och port ändras i config.json på servern.</div>
+      <div class="head"><h2>Larm</h2><span class="pill" id="alertSummary"></span></div>
+      <div id="alertList"><div class="empty">Inga larm.</div></div>
     </div>
   </section>
-</main>
+
+  <section id="view-settings">
+    <div class="card">
+      <div class="head"><h2>Larmkänslighet</h2><span class="pill" id="levelNow"></span></div>
+      <div class="levels">
+        <button class="level" data-level="low"><b>Låg</b><span>Larmar bara vid mycket kraftig trafik. Få falsklarm.</span></button>
+        <button class="level" data-level="normal"><b>Normal</b><span>Rekommenderas för de flesta hemnätverk.</span></button>
+        <button class="level" data-level="high"><b>Hög</b><span>Larmar tidigt. Kan ge fler falsklarm.</span></button>
+      </div>
+      <div class="hint">Välj en nivå så sparas den direkt. <span id="saveMsg"></span></div>
+      <details>
+        <summary>Egna värden (avancerat)</summary>
+        <form id="form">
+          <div class="form" id="fields"></div>
+          <button class="btn" type="submit">Spara egna värden</button>
+        </form>
+      </details>
+      <div class="hint">Larmen är indikatorer på ovanlig trafik, inte bevis på en attack.</div>
+    </div>
+  </section>
+</div>
 
 <script>
 (function () {
@@ -140,19 +223,24 @@
   var FIELDS = [
     ["upload_mbps", "Uppladdning per enhet (Mbit/s)", 0.1, 10000, 0.1],
     ["download_mbps", "Nedladdning per enhet (Mbit/s)", 0.1, 10000, 0.1],
-    ["packets_per_second", "Utgående paket per sekund och enhet", 10, 2000000, 1],
-    ["new_connections_per_second", "Nya TCP-anslutningar (SYN) per sekund", 1, 1000000, 1],
+    ["packets_per_second", "Utgående paket per sekund", 10, 2000000, 1],
+    ["new_connections_per_second", "Nya TCP-anslutningar per sekund", 1, 1000000, 1],
     ["unique_destinations_per_minute", "Olika mål-IP per minut", 1, 100000, 1],
-    ["inbound_packets_per_second", "Inkommande paket per sekund och enhet", 10, 2000000, 1],
+    ["inbound_packets_per_second", "Inkommande paket per sekund", 10, 2000000, 1],
     ["ddos_inbound_packets_per_second", "DDoS in: paket per sekund", 10, 2000000, 1],
-    ["ddos_min_external_sources", "DDoS in: minsta antal externa käll-IP", 2, 100000, 1],
-    ["ddos_outbound_packets_per_second", "DDoS ut: paket per sekund mot samma mål", 10, 2000000, 1],
-    ["ddos_min_internal_devices", "DDoS ut: minsta antal interna enheter", 2, 100000, 1],
+    ["ddos_min_external_sources", "DDoS in: minsta antal externa källor", 2, 100000, 1],
+    ["ddos_outbound_packets_per_second", "DDoS ut: paket per sekund", 10, 2000000, 1],
+    ["ddos_min_internal_devices", "DDoS ut: minsta antal egna enheter", 2, 100000, 1],
     ["window_seconds", "Mätfönster (sekunder)", 5, 60, 1],
     ["alert_hold_seconds", "Hålltid innan larm (sekunder)", 1, 120, 1]
   ];
+  var LEVELS = {
+    low:    { name: "Låg",    v: [50, 250, 8000, 300, 300, 8000, 8000, 15, 8000, 5, 10, 20] },
+    normal: { name: "Normal", v: [20, 100, 3000, 100, 120, 3000, 3000, 8, 3000, 3, 10, 10] },
+    high:   { name: "Hög",    v: [10, 50, 1500, 50, 60, 1500, 1500, 5, 1500, 2, 10, 5] }
+  };
   var $ = function (id) { return document.getElementById(id); };
-  var state = { devices: [], formLoaded: false };
+  var state = { devices: [], history: [], alerts: [], now: 0, hover: null, thresholds: null };
 
   function rate(bytesPerSec) {
     var bits = (bytesPerSec || 0) * 8;
@@ -161,14 +249,15 @@
     if (bits >= 1e3) return (bits / 1e3).toFixed(0) + " kbit/s";
     return bits.toFixed(0) + " bit/s";
   }
-  function size(bytes) {
+  function size(bytes, compact) {
     var units = ["B", "kB", "MB", "GB", "TB"], i = 0, v = bytes || 0;
     while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
-    return v.toFixed(i ? 1 : 0) + " " + units[i];
+    return v.toFixed(i && !(compact && v >= 100) ? 1 : 0) + " " + units[i];
   }
   function clock(ts) { return ts ? new Date(ts * 1000).toLocaleTimeString("sv-SE") : "–"; }
   function ago(ts, now) {
     var s = Math.max(0, Math.round(now - ts));
+    if (s < 5) return "nyss";
     if (s < 60) return s + " s sedan";
     if (s < 3600) return Math.round(s / 60) + " min sedan";
     return Math.round(s / 3600) + " h sedan";
@@ -179,153 +268,265 @@
     if (text !== undefined) n.textContent = text;
     return n;
   }
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  }
+  function canvas(id) {
+    var c = $(id), dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    var g = c.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.font = "12px system-ui, sans-serif";
+    return { g: g, w: w, h: h };
+  }
 
   // Navigation
   function show(view) {
-    if (!$(view)) view = "overview";
-    document.querySelectorAll("section").forEach(function (s) { s.classList.toggle("active", s.id === view); });
+    if (!$("view-" + view)) view = "overview";
+    document.querySelectorAll("section").forEach(function (s) { s.classList.toggle("active", s.id === "view-" + view); });
     document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
     if (view === "settings") loadConfig();
+    if (view === "overview") { drawTraffic(); drawBars(); }
   }
   document.querySelectorAll("nav button").forEach(function (b) {
     b.addEventListener("click", function () { location.hash = b.dataset.view; });
   });
   window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("resize", function () { drawTraffic(); drawBars(); });
 
-  // Graph
-  function drawGraph(history) {
-    var c = $("graph"), dpr = window.devicePixelRatio || 1;
-    var w = c.clientWidth, h = c.clientHeight;
-    c.width = w * dpr; c.height = h * dpr;
-    var g = c.getContext("2d");
-    g.scale(dpr, dpr);
-    g.clearRect(0, 0, w, h);
-    var max = 1;
-    history.forEach(function (p) { max = Math.max(max, p.upload_bps, p.download_bps); });
-    max *= 1.15;
-    g.strokeStyle = "#23427c"; g.lineWidth = 1;
-    for (var i = 1; i < 4; i++) {
-      var y = h * i / 4;
-      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+  // Traffic area chart
+  var PAD = { l: 86, r: 10, t: 10, b: 28 };
+  function drawTraffic() {
+    var c = canvas("traffic"), g = c.g, hist = state.history;
+    var pw = c.w - PAD.l - PAD.r, ph = c.h - PAD.t - PAD.b;
+    var max = 0;
+    hist.forEach(function (p) { max = Math.max(max, p.upload_bps, p.download_bps); });
+    max = niceMax(Math.max(max * 8, 1000)) / 8;
+    g.fillStyle = "#8a9cc4"; g.textBaseline = "middle"; g.textAlign = "right";
+    for (var i = 0; i <= 4; i++) {
+      var y = PAD.t + ph - ph * i / 4;
+      g.strokeStyle = "rgba(120,160,255,.13)"; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(c.w - PAD.r, y); g.stroke();
+      g.fillText(rate(max * i / 4), PAD.l - 10, y);
     }
-    $("graphMax").textContent = "Skala: " + rate(max);
-    if (history.length < 2) return;
-    function line(key, color) {
+    g.setLineDash([]);
+    if (hist.length < 2) {
+      g.textAlign = "center"; g.fillText("Samlar in trafikdata…", PAD.l + pw / 2, PAD.t + ph / 2);
+      return;
+    }
+    var X = function (i) { return PAD.l + pw * i / (hist.length - 1); };
+    var Y = function (v) { return PAD.t + ph - (v / max) * ph; };
+    function area(key, stroke, top, bottom) {
       g.beginPath();
-      history.forEach(function (p, i) {
-        var x = w * i / (history.length - 1), y = h - (p[key] / max) * (h - 6) - 2;
-        if (i) g.lineTo(x, y); else g.moveTo(x, y);
-      });
-      g.strokeStyle = color; g.lineWidth = 2; g.stroke();
+      hist.forEach(function (p, i) { if (i) g.lineTo(X(i), Y(p[key])); else g.moveTo(X(i), Y(p[key])); });
+      g.strokeStyle = stroke; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
+      g.lineTo(X(hist.length - 1), PAD.t + ph); g.lineTo(X(0), PAD.t + ph); g.closePath();
+      var grad = g.createLinearGradient(0, PAD.t, 0, PAD.t + ph);
+      grad.addColorStop(0, top); grad.addColorStop(1, bottom);
+      g.fillStyle = grad; g.fill();
     }
-    line("download_bps", "#7cc4ff");
-    line("upload_bps", "#34d399");
+    area("download_bps", "#3b8bff", "rgba(47,125,246,.75)", "rgba(47,125,246,.03)");
+    area("upload_bps", "#22d3ee", "rgba(34,211,238,.45)", "rgba(34,211,238,.02)");
+    g.fillStyle = "#8a9cc4"; g.textBaseline = "alphabetic";
+    var ticks = Math.min(6, hist.length);
+    for (var t = 0; t < ticks; t++) {
+      var idx = Math.round((hist.length - 1) * t / (ticks - 1));
+      g.textAlign = t === 0 ? "left" : t === ticks - 1 ? "right" : "center";
+      g.fillText(clock(hist[idx].ts), X(idx), c.h - 6);
+    }
+    var tip = $("tip");
+    if (state.hover === null) { tip.style.display = "none"; return; }
+    var hi = Math.max(0, Math.min(hist.length - 1, Math.round((state.hover - PAD.l) / pw * (hist.length - 1))));
+    var p = hist[hi], hx = X(hi), hy = Y(p.download_bps);
+    g.strokeStyle = "rgba(120,160,255,.45)"; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(hx, PAD.t); g.lineTo(hx, PAD.t + ph); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(hx, hy, 5, 0, Math.PI * 2); g.fillStyle = "#3b8bff"; g.fill();
+    g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+    tip.textContent = "";
+    tip.appendChild(el("b", "", "Ned " + rate(p.download_bps)));
+    tip.appendChild(document.createTextNode("Upp " + rate(p.upload_bps) + " · " + clock(p.ts)));
+    tip.style.display = "block";
+    var left = hx + 12;
+    if (left + tip.offsetWidth > c.w) left = hx - tip.offsetWidth - 12;
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(0, hy - 56) + "px";
   }
+  $("traffic").addEventListener("mousemove", function (ev) {
+    state.hover = ev.clientX - $("traffic").getBoundingClientRect().left; drawTraffic();
+  });
+  $("traffic").addEventListener("mouseleave", function () { state.hover = null; drawTraffic(); });
 
-  function renderAlerts(alerts) {
-    var box = $("alerts");
-    box.textContent = "";
-    if (!alerts.length) { box.appendChild(el("div", "empty", "Inga larm.")); return; }
-    alerts.slice(0, 50).forEach(function (a) {
-      var active = a.status === "active";
-      var n = el("div", "alert " + (a.severity === "critical" ? "critical" : "") + (active ? "" : " resolved"));
-      n.appendChild(el("div", "t", a.title + (active ? "" : " (avslutat)")));
-      n.appendChild(el("div", "", a.detail));
-      n.appendChild(el("div", "m", "Start " + clock(a.first_seen) + " · senast " + clock(a.resolved_at || a.last_seen)));
-      box.appendChild(n);
+  // Top devices bar chart
+  function shortIp(ip) {
+    if (ip.indexOf(":") >= 0) return "…" + ip.slice(-4);
+    return "." + ip.split(".").pop();
+  }
+  function drawBars() {
+    var c = canvas("bars"), g = c.g;
+    var list = state.devices.slice().sort(function (a, b) {
+      return (b.up_bytes + b.down_bytes) - (a.up_bytes + a.down_bytes);
+    }).slice(0, 7);
+    g.fillStyle = "#8a9cc4"; g.textAlign = "center";
+    if (!list.length) { g.fillText("Inga enheter ännu", c.w / 2, c.h / 2); return; }
+    var top = 26, bottom = c.h - 30, ph = bottom - top, slot = c.w / list.length;
+    var bw = Math.min(22, slot * 0.42), max = 1;
+    list.forEach(function (d) { max = Math.max(max, d.up_bytes + d.down_bytes); });
+    var pts = [];
+    list.forEach(function (d, i) {
+      var cx = slot * (i + 0.5), total = d.up_bytes + d.down_bytes;
+      var bh = Math.max(bw, ph * total / max), y = bottom - bh;
+      g.strokeStyle = "rgba(120,160,255,.10)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(cx + slot / 2, top - 10); g.lineTo(cx + slot / 2, bottom); g.stroke();
+      var grad = g.createLinearGradient(0, y, 0, bottom);
+      grad.addColorStop(0, "#22d3ee"); grad.addColorStop(0.55, "#2f7df6"); grad.addColorStop(1, "rgba(47,125,246,.05)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(cx - bw / 2, bottom); g.lineTo(cx - bw / 2, y + bw / 2);
+      g.arc(cx, y + bw / 2, bw / 2, Math.PI, 0); g.lineTo(cx + bw / 2, bottom); g.closePath(); g.fill();
+      g.fillStyle = "#8a9cc4"; g.fillText(shortIp(d.ip), cx, c.h - 8);
+      g.fillStyle = "#c6d3f0"; g.fillText(size(total, true), cx, y - 8);
+      var share = total ? d.up_bytes / total : 0;
+      pts.push([cx, bottom - bh * (0.15 + 0.7 * share)]);
+    });
+    g.strokeStyle = "#f5b72a"; g.lineWidth = 2; g.lineJoin = "round";
+    g.beginPath();
+    pts.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); });
+    g.stroke();
+    pts.forEach(function (p) {
+      g.beginPath(); g.arc(p[0], p[1], 3.5, 0, Math.PI * 2);
+      g.fillStyle = "#0b1730"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke();
     });
   }
 
-  function renderDevices(now) {
-    var q = $("search").value.trim().toLowerCase();
-    var rows = $("deviceRows");
+  function activeAlertsFor(ip) {
+    return state.alerts.filter(function (a) { return a.status === "active" && a.device_ip === ip; }).length;
+  }
+  function renderDevices() {
+    var q = $("search").value.trim().toLowerCase(), rows = $("deviceRows");
     rows.textContent = "";
     var list = state.devices.filter(function (d) {
       return !q || d.ip.toLowerCase().indexOf(q) >= 0 || String(d.mac).toLowerCase().indexOf(q) >= 0;
     });
     list.forEach(function (d) {
-      var tr = el("tr");
+      var tr = el("tr"), n = activeAlertsFor(d.ip), st = el("td");
+      st.appendChild(el("span", "tag" + (n ? " bad" : ""), n ? n + " larm" : "OK"));
       tr.appendChild(el("td", "", d.ip));
       tr.appendChild(el("td", "", d.mac === "Unknown" ? "Okänd" : d.mac));
-      tr.appendChild(el("td", "num", rate(d.up_bps)));
-      tr.appendChild(el("td", "num", rate(d.down_bps)));
-      tr.appendChild(el("td", "num", size(d.up_bytes)));
-      tr.appendChild(el("td", "num", size(d.down_bytes)));
-      tr.appendChild(el("td", "", ago(d.last_seen, now)));
+      tr.appendChild(st);
+      tr.appendChild(el("td", "", rate(d.up_bps)));
+      tr.appendChild(el("td", "", rate(d.down_bps)));
+      tr.appendChild(el("td", "", size(d.up_bytes + d.down_bytes)));
+      tr.appendChild(el("td", "", ago(d.last_seen, state.now)));
       rows.appendChild(tr);
     });
+    $("devTitle").textContent = state.devices.length + (state.devices.length === 1 ? " aktiv enhet" : " aktiva enheter");
     $("noDevices").style.display = list.length ? "none" : "block";
     $("noDevices").textContent = state.devices.length ? "Ingen enhet matchar sökningen." : "Inga enheter har setts ännu.";
   }
-  $("search").addEventListener("input", function () { renderDevices(Date.now() / 1000); });
+  $("search").addEventListener("input", renderDevices);
 
-  function setStatus(ok, text) {
-    $("dot").className = "dot " + (ok ? "ok" : "bad");
-    $("statusText").textContent = text;
+  function renderAlerts() {
+    var box = $("alertList"), alerts = state.alerts;
+    box.textContent = "";
+    var active = alerts.filter(function (a) { return a.status === "active"; }).length;
+    $("alertSummary").textContent = active + " aktiva · " + alerts.length + " totalt";
+    if (!alerts.length) { box.appendChild(el("div", "empty", "Inga larm.")); return; }
+    alerts.slice(0, 100).forEach(function (a) {
+      var isActive = a.status === "active";
+      var n = el("div", "alert" + (a.severity === "critical" ? " critical" : "") + (isActive ? "" : " resolved"));
+      var ico = el("div", "ico");
+      ico.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h0"/></svg>';
+      var body = el("div");
+      body.appendChild(el("div", "t", a.title + (isActive ? "" : " (avslutat)")));
+      body.appendChild(el("div", "", a.detail));
+      body.appendChild(el("div", "m", "Start " + clock(a.first_seen) + " · senast " + clock(a.resolved_at || a.last_seen)));
+      n.appendChild(ico); n.appendChild(body); box.appendChild(n);
+    });
   }
 
   function refresh() {
     fetch("/api/status", { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (s) {
-        state.devices = s.devices || [];
+        state.devices = s.devices || []; state.history = s.history || [];
+        state.alerts = s.alerts || []; state.now = s.timestamp;
+        var up = 0, down = 0;
+        state.devices.forEach(function (d) { up += d.up_bytes; down += d.down_bytes; });
         $("tDevices").textContent = s.device_count;
-        $("tUp").textContent = rate(s.upload_bps);
-        $("tDown").textContent = rate(s.download_bps);
+        $("tUp").textContent = rate(s.upload_bps);   $("gUp").textContent = size(up) + " totalt";
+        $("tDown").textContent = rate(s.download_bps); $("gDown").textContent = size(down) + " totalt";
         $("tAlerts").textContent = s.active_alerts;
-        $("tAlerts").style.color = s.active_alerts ? "var(--crit)" : "";
-        drawGraph(s.history || []);
-        renderAlerts(s.alerts || []);
-        renderDevices(s.timestamp);
+        $("gAlerts").textContent = s.active_alerts ? "Kontrollera" : "Lugnt";
+        $("gAlerts").className = "tag" + (s.active_alerts ? " bad" : "");
+        $("navCount").textContent = s.active_alerts;
+        $("navCount").style.display = s.active_alerts ? "inline-block" : "none";
+        drawTraffic(); drawBars(); renderDevices(); renderAlerts();
         var banner = $("banner");
-        if (s.capture_ok) {
-          banner.style.display = "none";
-          setStatus(true, "Lyssnar på " + s.interface);
-        } else {
-          banner.style.display = "block";
-          banner.textContent = "Paketinsamlingen är inte igång" + (s.capture_error ? ": " + s.capture_error : ".");
-          setStatus(false, "Ingen insamling");
-        }
+        banner.style.display = s.capture_ok ? "none" : "block";
+        banner.textContent = "Paketinsamlingen är inte igång" + (s.capture_error ? ": " + s.capture_error : ".");
+        $("dot").className = "dot " + (s.capture_ok ? "ok" : "bad");
+        $("statusText").textContent = s.capture_ok ? "Lyssnar på " + s.interface : "Ingen insamling";
         $("meta").textContent = "Version " + s.version + " · " + s.packet_count.toLocaleString("sv-SE") +
           " paket (" + size(s.byte_count) + ") · senaste paket " + clock(s.last_packet_at);
       })
-      .catch(function () { setStatus(false, "Ingen kontakt med servern"); });
+      .catch(function () { $("dot").className = "dot bad"; $("statusText").textContent = "Ingen kontakt med servern"; });
   }
 
   // Settings
   FIELDS.forEach(function (f) {
     var wrap = el("div"), label = el("label", "", f[1]), input = el("input");
     label.htmlFor = "f_" + f[0];
-    input.type = "number"; input.id = "f_" + f[0]; input.name = f[0];
+    input.type = "number"; input.id = "f_" + f[0];
     input.min = f[2]; input.max = f[3]; input.step = f[4]; input.required = true;
     wrap.appendChild(label); wrap.appendChild(input);
     $("fields").appendChild(wrap);
   });
-  function fillForm(t) {
+  function levelValues(key) {
+    var out = {};
+    FIELDS.forEach(function (f, i) { out[f[0]] = LEVELS[key].v[i]; });
+    return out;
+  }
+  function showThresholds(t) {
+    state.thresholds = t;
     FIELDS.forEach(function (f) { if (t[f[0]] !== undefined) $("f_" + f[0]).value = t[f[0]]; });
+    var current = null;
+    Object.keys(LEVELS).forEach(function (key) {
+      var same = FIELDS.every(function (f, i) { return Number(t[f[0]]) === LEVELS[key].v[i]; });
+      if (same) current = key;
+    });
+    document.querySelectorAll(".level").forEach(function (b) { b.classList.toggle("active", b.dataset.level === current); });
+    $("levelNow").textContent = "Nu: " + (current ? LEVELS[current].name : "Egna värden");
   }
   function loadConfig() {
     fetch("/api/config", { cache: "no-store" })
       .then(function (r) { return r.json(); })
-      .then(function (c) { fillForm(c.thresholds || {}); })
+      .then(function (c) { showThresholds(c.thresholds || {}); })
       .catch(function () {});
   }
-  $("form").addEventListener("submit", function (ev) {
-    ev.preventDefault();
-    var body = {}, msg = $("saveMsg");
-    FIELDS.forEach(function (f) { body[f[0]] = Number($("f_" + f[0]).value); });
+  function save(values) {
+    var msg = $("saveMsg");
     msg.className = ""; msg.textContent = "Sparar…";
-    fetch("/api/config", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thresholds: body })
-    })
+    fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" },
+                           body: JSON.stringify({ thresholds: values }) })
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res.ok) throw new Error(res.error || "Okänt fel");
-        fillForm(res.thresholds);
+        showThresholds(res.thresholds);
         msg.className = "ok"; msg.textContent = "Sparat.";
       })
       .catch(function (e) { msg.className = "bad"; msg.textContent = "Kunde inte spara: " + e.message; });
+  }
+  document.querySelectorAll(".level").forEach(function (b) {
+    b.addEventListener("click", function () { save(levelValues(b.dataset.level)); });
+  });
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var values = {};
+    FIELDS.forEach(function (f) { values[f[0]] = Number($("f_" + f[0]).value); });
+    save(values);
   });
 
   show(location.hash.slice(1) || "overview");

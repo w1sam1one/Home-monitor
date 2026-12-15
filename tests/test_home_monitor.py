@@ -30,6 +30,13 @@ def ipv4_frame(src: str, dst: str, payload_len: int = 100, tcp_flags=None,
     return eth + ip + transport + bytes(payload_len)
 
 
+def udp_frame(src: str, dst: str, udp: bytes, src_mac: str = "aabbccddee01") -> bytes:
+    eth = b"\xff" * 6 + bytes.fromhex(src_mac) + struct.pack("!H", 0x0800)
+    ip = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(udp), 0, 0, 64, 17, 0,
+                     socket.inet_aton(src), socket.inet_aton(dst))
+    return eth + ip + udp
+
+
 def arp_frame(sender_mac: str, sender_ip: str, target_ip: str) -> bytes:
     mac = bytes.fromhex(sender_mac.replace(":", ""))
     eth = b"\xff" * 6 + mac + struct.pack("!H", 0x0806)
@@ -115,6 +122,38 @@ class MonitorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.monitor.update_thresholds({"upload_mbps": "abc"})
         self.assertEqual(self.monitor.get_thresholds()["window_seconds"], 10)
+
+    def test_learns_hostname_from_dhcp(self):
+        mac = bytes.fromhex("aabbccddee01")
+        bootp = struct.pack("!BBBBIHH4s4s4s4s", 1, 1, 6, 0, 1, 0, 0, b"\0" * 4, b"\0" * 4, b"\0" * 4, b"\0" * 4)
+        bootp += mac + b"\0" * 10 + b"\0" * 192 + b"\x63\x82\x53\x63"
+        bootp += bytes([53, 1, 3]) + bytes([50, 4]) + socket.inet_aton("192.168.1.20")
+        bootp += bytes([12, 9]) + b"wisams-pc" + bytes([255])
+        udp = struct.pack("!HHHH", 68, 67, 8 + len(bootp), 0) + bootp
+        self.monitor.process_frame(udp_frame("0.0.0.0", "255.255.255.255", udp))
+        self.monitor.process_frame(ipv4_frame("192.168.1.20", "8.8.8.8"))
+        self.assertEqual(self.monitor.snapshot()["devices"][0]["hostname"], "wisams-pc")
+
+    def test_learns_hostname_from_mdns(self):
+        name = b"\x06laptop\x05local\x00"
+        dns = struct.pack("!HHHHHH", 0, 0x8400, 0, 1, 0, 0)
+        dns += name + struct.pack("!HHIH", 1, 0x8001, 120, 4) + socket.inet_aton("192.168.1.20")
+        udp = struct.pack("!HHHH", 5353, 5353, 8 + len(dns), 0) + dns
+        self.monitor.process_frame(udp_frame("192.168.1.20", "224.0.0.251", udp))
+        self.assertEqual(self.monitor.snapshot()["devices"][0]["hostname"], "laptop")
+        # A name claimed for someone else's address is ignored.
+        other = dns[:-4] + socket.inet_aton("192.168.1.99")
+        udp = struct.pack("!HHHH", 5353, 5353, 8 + len(other), 0) + other
+        self.monitor.process_frame(udp_frame("192.168.1.20", "224.0.0.251", udp))
+        self.assertNotIn("192.168.1.99", self.monitor.name_by_ip)
+
+    def test_garbage_name_packets_do_not_crash(self):
+        for junk in (b"", b"\xff" * 30, b"\x00\x00\x84\x00\x00\x00\x00\x05\x00\x00\x00\x00\xc0\x0c" * 3):
+            udp = struct.pack("!HHHH", 5353, 5353, 8 + len(junk), 0) + junk
+            self.monitor.process_frame(udp_frame("192.168.1.20", "224.0.0.251", udp))
+            udp = struct.pack("!HHHH", 68, 67, 8 + len(junk), 0) + junk
+            self.monitor.process_frame(udp_frame("192.168.1.20", "255.255.255.255", udp))
+        self.assertEqual(self.monitor.snapshot()["devices"][0]["hostname"], "")
 
     def test_snapshot_shape(self):
         self.monitor.process_frame(ipv4_frame("192.168.1.20", "8.8.8.8"))

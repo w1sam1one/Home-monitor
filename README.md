@@ -9,6 +9,7 @@ Home Monitor is a small Linux/Raspberry Pi **passive network-traffic monitor** w
 - Passive Ethernet capture on a configurable network interface.
 - Promiscuous receive on the capture socket, so mirrored frames addressed to other devices are counted. This only affects what the sensor receives and ends when the service stops.
 - IPv4/IPv6 packet parsing and ARP-based IP-to-MAC learning.
+- Device names learned passively from DHCP requests and mDNS announcements, when a device sends them.
 - Per-device upload/download bytes, packet counts, and live rates.
 - Live traffic graph and device search in the web dashboard.
 - Configurable thresholds for high upload/download, packet rate, new TCP connections, many destinations, inbound floods, and distributed traffic from multiple LAN devices.

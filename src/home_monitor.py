@@ -168,6 +168,9 @@ class HomeMonitor:
         self.last_packet_at: Optional[float] = None
         self.devices: Dict[str, Dict[str, Any]] = {}
         self.mac_by_ip: Dict[str, str] = {}
+        # Hostnames learned passively from DHCP requests and mDNS announcements.
+        self.name_by_ip: Dict[str, str] = {}
+        self.name_by_mac: Dict[str, str] = {}
         self.history: Deque[Dict[str, Any]] = collections.deque(maxlen=int(config.get("history_points", 90)))
         self.alerts: Deque[Dict[str, Any]] = collections.deque(maxlen=200)
         self.active_conditions: Dict[str, float] = {}
@@ -307,12 +310,150 @@ class HomeMonitor:
             new_tcp = bool(flags & 0x02) and not bool(flags & 0x10)
         return src, dst, payload_len + 40, next_header, new_tcp
 
+    @staticmethod
+    def _clean_name(raw: bytes) -> str:
+        text = raw.decode("utf-8", "replace").strip().rstrip(".")
+        if text.lower().endswith(".local"):
+            text = text[:-6]
+        text = "".join(ch for ch in text if ch.isprintable() and ch != "\ufffd")
+        return text[:63]
+
+    @staticmethod
+    def _udp_payload(frame: bytes) -> Optional[Tuple[int, int, bytes]]:
+        """Return (source port, destination port, payload) of an unfragmented UDP packet."""
+        if len(frame) < 14:
+            return None
+        eth_type = struct.unpack("!H", frame[12:14])[0]
+        offset = 14
+        for _ in range(2):
+            if eth_type in (0x8100, 0x88A8, 0x9100) and len(frame) >= offset + 4:
+                eth_type = struct.unpack("!H", frame[offset + 2:offset + 4])[0]
+                offset += 4
+        if eth_type == 0x0800 and len(frame) >= offset + 20:
+            if struct.unpack("!H", frame[offset + 6:offset + 8])[0] & 0x3FFF:
+                return None
+            offset += (frame[offset] & 0x0F) * 4
+        elif eth_type == 0x86DD and len(frame) >= offset + 40:
+            offset += 40
+        else:
+            return None
+        if len(frame) < offset + 8:
+            return None
+        sport, dport = struct.unpack("!HH", frame[offset:offset + 4])
+        return sport, dport, frame[offset + 8:]
+
+    @staticmethod
+    def _dns_name(data: bytes, pos: int) -> Optional[Tuple[bytes, int]]:
+        labels: List[bytes] = []
+        end: Optional[int] = None
+        for _ in range(64):
+            if pos >= len(data):
+                return None
+            length = data[pos]
+            if length == 0:
+                return b".".join(labels), (end if end is not None else pos + 1)
+            if length & 0xC0 == 0xC0:
+                if pos + 1 >= len(data):
+                    return None
+                if end is None:
+                    end = pos + 2
+                pos = ((length & 0x3F) << 8) | data[pos + 1]
+                continue
+            if length & 0xC0:
+                return None
+            labels.append(data[pos + 1:pos + 1 + length])
+            pos += 1 + length
+        return None
+
+    def _remember_name(self, name: str, ip_text: Optional[str], mac: Optional[str]) -> None:
+        if not name:
+            return
+        with self.lock:
+            if len(self.name_by_ip) > 4096:
+                self.name_by_ip.clear()
+            if len(self.name_by_mac) > 4096:
+                self.name_by_mac.clear()
+            if ip_text and self.is_local(ip_text):
+                self.name_by_ip[ip_text] = name
+            if mac and mac != "00:00:00:00:00:00":
+                self.name_by_mac[mac.lower()] = name
+
+    def _learn_dhcp(self, data: bytes) -> None:
+        """Hostname (option 12) a client sends in its own DHCP request."""
+        if len(data) < 244 or data[0] != 1 or data[2] != 6 or data[236:240] != b"\x63\x82\x53\x63":
+            return
+        mac = ":".join("%02x" % b for b in data[28:34])
+        ip_text: Optional[str] = None
+        if data[12:16] != b"\x00\x00\x00\x00":
+            ip_text = socket.inet_ntoa(data[12:16])
+        name = ""
+        pos = 240
+        while pos < len(data):
+            code = data[pos]
+            if code == 255:
+                break
+            if code == 0:
+                pos += 1
+                continue
+            if pos + 2 > len(data):
+                break
+            length = data[pos + 1]
+            value = data[pos + 2:pos + 2 + length]
+            if code == 12:
+                name = self._clean_name(value)
+            elif code == 50 and length == 4:
+                ip_text = socket.inet_ntoa(value)
+            pos += 2 + length
+        self._remember_name(name, ip_text, mac)
+
+    def _learn_mdns(self, data: bytes, src_ip: str, src_mac: str) -> None:
+        """Hostname a device announces for its own address in an mDNS response."""
+        if len(data) < 12 or not data[2] & 0x80:
+            return
+        qd, an, ns, ar = struct.unpack("!HHHH", data[4:12])
+        pos = 12
+        for _ in range(min(qd, 32)):
+            parsed = self._dns_name(data, pos)
+            if not parsed:
+                return
+            pos = parsed[1] + 4
+        try:
+            src_packed = ipaddress.ip_address(src_ip).packed
+        except ValueError:
+            return
+        for _ in range(min(an + ns + ar, 64)):
+            parsed = self._dns_name(data, pos)
+            if not parsed or parsed[1] + 10 > len(data):
+                return
+            raw_name, pos = parsed
+            rtype, _rclass, _ttl, rdlen = struct.unpack("!HHIH", data[pos:pos + 10])
+            rdata = data[pos + 10:pos + 10 + rdlen]
+            pos += 10 + rdlen
+            if rtype in (1, 28) and rdata == src_packed:
+                self._remember_name(self._clean_name(raw_name), src_ip, src_mac)
+                return
+
+    def _learn_names(self, frame: bytes, src_ip: str, src_mac: str) -> None:
+        udp = self._udp_payload(frame)
+        if not udp:
+            return
+        sport, dport, data = udp
+        if sport == 68 and dport == 67:
+            self._learn_dhcp(data)
+        elif sport == 5353:
+            self._learn_mdns(data, src_ip, src_mac)
+
     def process_frame(self, frame: bytes) -> None:
         now = time.time()
         parsed = self._parse_ethernet(frame)
         if not parsed:
             return
         src_ip, dst_ip, packet_bytes, proto, new_tcp, src_mac, dst_mac = parsed
+        if proto == 17:
+            try:
+                self._learn_names(frame, src_ip, src_mac)
+            except Exception:  # never let a malformed name packet stop the capture
+                LOG.debug("Could not parse name packet", exc_info=True)
         src_local = self.is_local(src_ip)
         dst_local = self.is_local(dst_ip)
         if not src_local and not dst_local:
@@ -568,6 +709,7 @@ class HomeMonitor:
             for d in self.devices.values():
                 devices.append({
                     "ip": d["ip"], "mac": d["mac"],
+                    "hostname": self.name_by_ip.get(d["ip"]) or self.name_by_mac.get(d["mac"], ""),
                     "first_seen": d["first_seen"], "last_seen": d["last_seen"],
                     "up_bytes": d["up_bytes"], "down_bytes": d["down_bytes"],
                     "up_bps": d["up_bps"], "down_bps": d["down_bps"],

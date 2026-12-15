@@ -101,6 +101,8 @@
                        border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; }
   .btn { margin-top: 16px; background: var(--blue); color: #fff; border: 0; border-radius: 999px; padding: 11px 22px;
          font: inherit; cursor: pointer; }
+  .btn.ghost { background: none; border: 1px solid var(--line); color: var(--text); margin-left: 8px; }
+  .btn.ghost:hover { border-color: rgba(120,160,255,.45); }
   .hint { color: var(--muted); font-size: 13px; margin-top: 14px; }
   #saveMsg { margin-left: 12px; font-size: 14px; } #saveMsg.ok { color: var(--ok); } #saveMsg.bad { color: var(--crit); }
   .banner { display: none; background: rgba(248,113,113,.12); border: 1px solid var(--crit); border-radius: 16px;
@@ -209,6 +211,7 @@
         <form id="form">
           <div class="form" id="fields"></div>
           <button class="btn" type="submit">Spara egna värden</button>
+          <button class="btn ghost" type="button" id="reset">Återställ standardvärden</button>
         </form>
       </details>
       <div class="hint">Larmen är indikatorer på ovanlig trafik, inte bevis på en attack.</div>
@@ -523,6 +526,7 @@
   document.querySelectorAll(".level").forEach(function (b) {
     b.addEventListener("click", function () { save(levelValues(b.dataset.level)); });
   });
+  $("reset").addEventListener("click", function () { save(levelValues("normal")); });
   $("form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var values = {};

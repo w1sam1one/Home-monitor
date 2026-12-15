@@ -338,6 +338,21 @@ class HomeMonitor:
                     q = self.external_source_events[dst_ip]
                     q.append((now, src_ip))
 
+    @staticmethod
+    def _enable_promiscuous(sock: socket.socket, iface: str) -> None:
+        """Receive frames addressed to other MACs, as delivered by a mirror port.
+
+        Without this the network card drops mirrored frames that are not
+        addressed to it. The membership belongs to this socket, needs only
+        CAP_NET_RAW, and is removed by the kernel when the socket closes.
+        """
+        SOL_PACKET, PACKET_ADD_MEMBERSHIP, PACKET_MR_PROMISC = 263, 1, 1
+        try:
+            mreq = struct.pack("iHH8s", socket.if_nametoindex(iface), PACKET_MR_PROMISC, 0, b"")
+            sock.setsockopt(SOL_PACKET, PACKET_ADD_MEMBERSHIP, mreq)
+        except OSError as exc:
+            LOG.warning("Could not enable promiscuous mode on %s: %s", iface, exc)
+
     def capture_loop(self) -> None:
         iface = self.config["capture_interface"]
         sock: Optional[socket.socket] = None
@@ -346,6 +361,7 @@ class HomeMonitor:
                 raise RuntimeError("Network interface '%s' does not exist" % iface)
             sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETH_P_ALL))
             sock.bind((iface, 0))
+            self._enable_promiscuous(sock, iface)
             sock.settimeout(1.0)
             with self.lock:
                 self.capture_ok = True

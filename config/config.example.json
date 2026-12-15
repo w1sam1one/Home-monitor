@@ -1,0 +1,26 @@
+{
+  "capture_interface": "eth0",
+  "dashboard_host": "0.0.0.0",
+  "dashboard_port": 8080,
+  "lan_networks": [
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "fc00::/7"
+  ],
+  "history_points": 90,
+  "thresholds": {
+    "window_seconds": 10,
+    "alert_hold_seconds": 10,
+    "upload_mbps": 20.0,
+    "download_mbps": 100.0,
+    "packets_per_second": 3000,
+    "new_connections_per_second": 100,
+    "unique_destinations_per_minute": 120,
+    "inbound_packets_per_second": 3000,
+    "ddos_inbound_packets_per_second": 3000,
+    "ddos_min_external_sources": 8,
+    "ddos_outbound_packets_per_second": 3000,
+    "ddos_min_internal_devices": 3
+  }
+}

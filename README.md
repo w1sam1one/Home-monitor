@@ -7,6 +7,7 @@ Home Monitor is a small Linux/Raspberry Pi **passive network-traffic monitor** w
 ## Features
 
 - Passive Ethernet capture on a configurable network interface.
+- Promiscuous receive on the capture socket, so mirrored frames addressed to other devices are counted. This only affects what the sensor receives and ends when the service stops.
 - IPv4/IPv6 packet parsing and ARP-based IP-to-MAC learning.
 - Per-device upload/download bytes, packet counts, and live rates.
 - Live traffic graph and device search in the web dashboard.
@@ -45,6 +46,10 @@ Install and select the interface connected to the mirror destination port (commo
 ```bash
 sudo ./scripts/install.sh eth0
 ```
+
+If you leave out the interface name, the installer picks the first wired network card it finds. An existing `/etc/home-monitor/config.json` is kept, so to change the interface later, edit that file.
+
+If an older, manually installed `home-monitor.service` exists, the installer replaces it and saves the old file as `/etc/systemd/system/home-monitor.service.bak`.
 
 The installer creates a `home-monitor` system user, installs the program under `/opt/home-monitor`, stores configuration under `/etc/home-monitor`, creates a random dashboard password, and enables the systemd service. Save the username/password printed at the end of installation.
 

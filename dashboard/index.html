@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Monitor</title>
+<style>
+  :root {
+    --bg: #0a1730; --panel: #11244a; --panel2: #16305f; --line: #23427c;
+    --text: #e8f0ff; --muted: #93a9d6; --accent: #3b82f6; --accent2: #7cc4ff;
+    --ok: #34d399; --warn: #fbbf24; --crit: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+           padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: .5px; }
+  .brand span { color: var(--accent2); }
+  nav { display: flex; gap: 6px; }
+  nav button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer;
+               padding: 8px 14px; border-radius: 8px; }
+  nav button:hover { color: var(--text); }
+  nav button.active { background: var(--accent); color: #fff; }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--crit); }
+  main { padding: 24px; max-width: 1200px; margin: 0 auto; }
+  section { display: none; } section.active { display: block; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .tile, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .tile .label { color: var(--muted); font-size: 13px; }
+  .tile .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .card { margin-bottom: 18px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; }
+  canvas { width: 100%; height: 240px; display: block; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  input[type=search], input[type=number] { background: var(--bg); color: var(--text); font: inherit;
+        border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .alert { border-left: 4px solid var(--warn); background: var(--panel2); border-radius: 8px;
+           padding: 10px 12px; margin-bottom: 8px; }
+  .alert.critical { border-left-color: var(--crit); }
+  .alert.resolved { opacity: .55; border-left-color: var(--muted); }
+  .alert .t { font-weight: 600; } .alert .m { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .form label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+  .actions { margin-top: 16px; display: flex; align-items: center; gap: 14px; }
+  .btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 18px;
+         font: inherit; font-weight: 600; cursor: pointer; }
+  .btn:hover { filter: brightness(1.1); }
+  #saveMsg.ok { color: var(--ok); } #saveMsg.bad { color: var(--crit); }
+  .banner { background: #4a1d1d; border: 1px solid var(--crit); border-radius: 10px; padding: 10px 14px;
+            margin-bottom: 18px; display: none; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">HOME <span>MONITOR</span></div>
+  <nav>
+    <button data-view="overview" class="active">Översikt</button>
+    <button data-view="devices">Enheter</button>
+    <button data-view="settings">Inställningar</button>
+  </nav>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Ansluter…</span></div>
+</header>
+
+<main>
+  <div class="banner" id="banner"></div>
+
+  <section id="overview" class="active">
+    <div class="tiles">
+      <div class="tile"><div class="label">Enheter</div><div class="value" id="tDevices">–</div></div>
+      <div class="tile"><div class="label">Uppladdning</div><div class="value" id="tUp">–</div></div>
+      <div class="tile"><div class="label">Nedladdning</div><div class="value" id="tDown">–</div></div>
+      <div class="tile"><div class="label">Aktiva larm</div><div class="value" id="tAlerts">–</div></div>
+    </div>
+    <div class="card">
+      <h2>Trafik i realtid</h2>
+      <div class="legend">
+        <span><i style="background:var(--accent2)"></i>Nedladdning</span>
+        <span><i style="background:var(--ok)"></i>Uppladdning</span>
+        <span id="graphMax"></span>
+      </div>
+      <canvas id="graph"></canvas>
+    </div>
+    <div class="card">
+      <h2>Larm</h2>
+      <div id="alerts"><div class="empty">Inga larm.</div></div>
+    </div>
+    <div class="hint" id="meta"></div>
+  </section>
+
+  <section id="devices">
+    <div class="card">
+      <h2>Upptäckta enheter</h2>
+      <input type="search" id="search" placeholder="Sök på IP- eller MAC-adress…">
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>IP-adress</th><th>MAC-adress</th>
+            <th class="num">Upp nu</th><th class="num">Ned nu</th>
+            <th class="num">Upp totalt</th><th class="num">Ned totalt</th>
+            <th>Senast sedd</th>
+          </tr></thead>
+          <tbody id="deviceRows"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="noDevices">Inga enheter har setts ännu.</div>
+    </div>
+  </section>
+
+  <section id="settings">
+    <div class="card">
+      <h2>DoS/DDoS-gränsvärden</h2>
+      <form id="form">
+        <div class="form" id="fields"></div>
+        <div class="actions">
+          <button class="btn" type="submit">Spara</button>
+          <span id="saveMsg"></span>
+        </div>
+      </form>
+      <div class="hint">Larmen är heuristiska indikatorer, inte bevis på en attack. Börja med standardvärdena,
+        titta på normal trafik och justera efter ditt nätverk. Nätverkskort och port ändras i config.json på servern.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var FIELDS = [
+    ["upload_mbps", "Uppladdning per enhet (Mbit/s)", 0.1, 10000, 0.1],
+    ["download_mbps", "Nedladdning per enhet (Mbit/s)", 0.1, 10000, 0.1],
+    ["packets_per_second", "Utgående paket per sekund och enhet", 10, 2000000, 1],
+    ["new_connections_per_second", "Nya TCP-anslutningar (SYN) per sekund", 1, 1000000, 1],
+    ["unique_destinations_per_minute", "Olika mål-IP per minut", 1, 100000, 1],
+    ["inbound_packets_per_second", "Inkommande paket per sekund och enhet", 10, 2000000, 1],
+    ["ddos_inbound_packets_per_second", "DDoS in: paket per sekund", 10, 2000000, 1],
+    ["ddos_min_external_sources", "DDoS in: minsta antal externa käll-IP", 2, 100000, 1],
+    ["ddos_outbound_packets_per_second", "DDoS ut: paket per sekund mot samma mål", 10, 2000000, 1],
+    ["ddos_min_internal_devices", "DDoS ut: minsta antal interna enheter", 2, 100000, 1],
+    ["window_seconds", "Mätfönster (sekunder)", 5, 60, 1],
+    ["alert_hold_seconds", "Hålltid innan larm (sekunder)", 1, 120, 1]
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { devices: [], formLoaded: false };
+
+  function rate(bytesPerSec) {
+    var bits = (bytesPerSec || 0) * 8;
+    if (bits >= 1e9) return (bits / 1e9).toFixed(2) + " Gbit/s";
+    if (bits >= 1e6) return (bits / 1e6).toFixed(1) + " Mbit/s";
+    if (bits >= 1e3) return (bits / 1e3).toFixed(0) + " kbit/s";
+    return bits.toFixed(0) + " bit/s";
+  }
+  function size(bytes) {
+    var units = ["B", "kB", "MB", "GB", "TB"], i = 0, v = bytes || 0;
+    while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
+    return v.toFixed(i ? 1 : 0) + " " + units[i];
+  }
+  function clock(ts) { return ts ? new Date(ts * 1000).toLocaleTimeString("sv-SE") : "–"; }
+  function ago(ts, now) {
+    var s = Math.max(0, Math.round(now - ts));
+    if (s < 60) return s + " s sedan";
+    if (s < 3600) return Math.round(s / 60) + " min sedan";
+    return Math.round(s / 3600) + " h sedan";
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  // Navigation
+  function show(view) {
+    if (!$(view)) view = "overview";
+    document.querySelectorAll("section").forEach(function (s) { s.classList.toggle("active", s.id === view); });
+    document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
+    if (view === "settings") loadConfig();
+  }
+  document.querySelectorAll("nav button").forEach(function (b) {
+    b.addEventListener("click", function () { location.hash = b.dataset.view; });
+  });
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+
+  // Graph
+  function drawGraph(history) {
+    var c = $("graph"), dpr = window.devicePixelRatio || 1;
+    var w = c.clientWidth, h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    var g = c.getContext("2d");
+    g.scale(dpr, dpr);
+    g.clearRect(0, 0, w, h);
+    var max = 1;
+    history.forEach(function (p) { max = Math.max(max, p.upload_bps, p.download_bps); });
+    max *= 1.15;
+    g.strokeStyle = "#23427c"; g.lineWidth = 1;
+    for (var i = 1; i < 4; i++) {
+      var y = h * i / 4;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    }
+    $("graphMax").textContent = "Skala: " + rate(max);
+    if (history.length < 2) return;
+    function line(key, color) {
+      g.beginPath();
+      history.forEach(function (p, i) {
+        var x = w * i / (history.length - 1), y = h - (p[key] / max) * (h - 6) - 2;
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      });
+      g.strokeStyle = color; g.lineWidth = 2; g.stroke();
+    }
+    line("download_bps", "#7cc4ff");
+    line("upload_bps", "#34d399");
+  }
+
+  function renderAlerts(alerts) {
+    var box = $("alerts");
+    box.textContent = "";
+    if (!alerts.length) { box.appendChild(el("div", "empty", "Inga larm.")); return; }
+    alerts.slice(0, 50).forEach(function (a) {
+      var active = a.status === "active";
+      var n = el("div", "alert " + (a.severity === "critical" ? "critical" : "") + (active ? "" : " resolved"));
+      n.appendChild(el("div", "t", a.title + (active ? "" : " (avslutat)")));
+      n.appendChild(el("div", "", a.detail));
+      n.appendChild(el("div", "m", "Start " + clock(a.first_seen) + " · senast " + clock(a.resolved_at || a.last_seen)));
+      box.appendChild(n);
+    });
+  }
+
+  function renderDevices(now) {
+    var q = $("search").value.trim().toLowerCase();
+    var rows = $("deviceRows");
+    rows.textContent = "";
+    var list = state.devices.filter(function (d) {
+      return !q || d.ip.toLowerCase().indexOf(q) >= 0 || String(d.mac).toLowerCase().indexOf(q) >= 0;
+    });
+    list.forEach(function (d) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "", d.ip));
+      tr.appendChild(el("td", "", d.mac === "Unknown" ? "Okänd" : d.mac));
+      tr.appendChild(el("td", "num", rate(d.up_bps)));
+      tr.appendChild(el("td", "num", rate(d.down_bps)));
+      tr.appendChild(el("td", "num", size(d.up_bytes)));
+      tr.appendChild(el("td", "num", size(d.down_bytes)));
+      tr.appendChild(el("td", "", ago(d.last_seen, now)));
+      rows.appendChild(tr);
+    });
+    $("noDevices").style.display = list.length ? "none" : "block";
+    $("noDevices").textContent = state.devices.length ? "Ingen enhet matchar sökningen." : "Inga enheter har setts ännu.";
+  }
+  $("search").addEventListener("input", function () { renderDevices(Date.now() / 1000); });
+
+  function setStatus(ok, text) {
+    $("dot").className = "dot " + (ok ? "ok" : "bad");
+    $("statusText").textContent = text;
+  }
+
+  function refresh() {
+    fetch("/api/status", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (s) {
+        state.devices = s.devices || [];
+        $("tDevices").textContent = s.device_count;
+        $("tUp").textContent = rate(s.upload_bps);
+        $("tDown").textContent = rate(s.download_bps);
+        $("tAlerts").textContent = s.active_alerts;
+        $("tAlerts").style.color = s.active_alerts ? "var(--crit)" : "";
+        drawGraph(s.history || []);
+        renderAlerts(s.alerts || []);
+        renderDevices(s.timestamp);
+        var banner = $("banner");
+        if (s.capture_ok) {
+          banner.style.display = "none";
+          setStatus(true, "Lyssnar på " + s.interface);
+        } else {
+          banner.style.display = "block";
+          banner.textContent = "Paketinsamlingen är inte igång" + (s.capture_error ? ": " + s.capture_error : ".");
+          setStatus(false, "Ingen insamling");
+        }
+        $("meta").textContent = "Version " + s.version + " · " + s.packet_count.toLocaleString("sv-SE") +
+          " paket (" + size(s.byte_count) + ") · senaste paket " + clock(s.last_packet_at);
+      })
+      .catch(function () { setStatus(false, "Ingen kontakt med servern"); });
+  }
+
+  // Settings
+  FIELDS.forEach(function (f) {
+    var wrap = el("div"), label = el("label", "", f[1]), input = el("input");
+    label.htmlFor = "f_" + f[0];
+    input.type = "number"; input.id = "f_" + f[0]; input.name = f[0];
+    input.min = f[2]; input.max = f[3]; input.step = f[4]; input.required = true;
+    wrap.appendChild(label); wrap.appendChild(input);
+    $("fields").appendChild(wrap);
+  });
+  function fillForm(t) {
+    FIELDS.forEach(function (f) { if (t[f[0]] !== undefined) $("f_" + f[0]).value = t[f[0]]; });
+  }
+  function loadConfig() {
+    fetch("/api/config", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (c) { fillForm(c.thresholds || {}); })
+      .catch(function () {});
+  }
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var body = {}, msg = $("saveMsg");
+    FIELDS.forEach(function (f) { body[f[0]] = Number($("f_" + f[0]).value); });
+    msg.className = ""; msg.textContent = "Sparar…";
+    fetch("/api/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thresholds: body })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || "Okänt fel");
+        fillForm(res.thresholds);
+        msg.className = "ok"; msg.textContent = "Sparat.";
+      })
+      .catch(function (e) { msg.className = "bad"; msg.textContent = "Kunde inte spara: " + e.message; });
+  });
+
+  show(location.hash.slice(1) || "overview");
+  refresh();
+  setInterval(refresh, 2000);
+})();
+</script>
+</body>
+</html>

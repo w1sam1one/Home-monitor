@@ -1,0 +1,32 @@
+[Unit]
+Description=Home Monitor - passive network traffic monitor
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=home-monitor
+Group=home-monitor
+EnvironmentFile=/etc/home-monitor/home-monitor.env
+ExecStart=/usr/bin/python3 /opt/home-monitor/src/home_monitor.py --config /etc/home-monitor/config.json --dashboard /opt/home-monitor/dashboard/index.html
+Restart=on-failure
+RestartSec=5
+
+# Packet capture needs CAP_NET_RAW only. No CAP_NET_ADMIN: the service
+# cannot change routes, addresses or interface settings.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/etc/home-monitor
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_PACKET AF_INET AF_INET6 AF_NETLINK AF_UNIX
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
